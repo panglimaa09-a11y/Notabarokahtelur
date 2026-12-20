@@ -1,4 +1,4 @@
-const CACHE_NAME='barokah-telur-pwa-v4';
+const CACHE_NAME='barokah-telur-pwa-v5';
 const APP_SHELL=[
   './',
   './index.html',
