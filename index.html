@@ -294,8 +294,9 @@ function autoSaveHistory(){
       const i=a.findIndex(x=>String(x.no)===String(n.no));
       if(i>=0)a[i]=n;else a.unshift(n);
       localStorage.setItem(KEY,JSON.stringify(a.slice(0,100)));
+      unmarkDeleted(n.no);
       renderHistory();
-      if(cloudReady) await cloudUpsert(n);
+      await cloudUpsert(n);cloudReady=true;
     }catch(e){console.warn('Autosave:',e)}
   },700);
 }
@@ -310,6 +311,7 @@ async function saveNota(){
  let a=getHistory(),i=a.findIndex(x=>String(x.no)===n.no);
  if(i>=0)a[i]=n;else a.unshift(n);
  localStorage.setItem(KEY,JSON.stringify(a.slice(0,100)));
+ unmarkDeleted(n.no);
  renderHistory();
  try{
   await cloudUpsert(n);
@@ -336,6 +338,7 @@ async function pdfNota(no){let n=getHistory().find(x=>x.no===no);if(!n)return;if
 async function waNota(no){let n=getHistory().find(x=>x.no===no);if(!n)return;let phone=String(n.phone||'').replace(/\D/g,'');if(!phone){let inp=prompt('Nomor WhatsApp pelanggan belum tersimpan. Masukkan nomornya (contoh 08xxxxxxxxxx):','');if(!inp)return;phone=String(inp).replace(/\D/g,'');}if(!phone)return;if(phone.startsWith('0'))phone='62'+phone.slice(1);const text='Halo '+n.customer+', ini nota dari Barokah Telur ('+n.no+'). Total '+rupiah(n.total)+', sudah dibayar '+rupiah(n.paid)+', sisa '+rupiah(n.due)+' ('+(n.due===0?'LUNAS':'BELUM LUNAS')+'). Terima kasih.';if(window.jspdf&&navigator.canShare){try{const blob=await buatPdfBlob(no);const file=new File([blob],'Nota-'+String(n.customer||'pelanggan').trim().replace(/[^\w\- ]+/g,'').replace(/\s+/g,'-')+'-'+(n.no||'')+'.pdf',{type:'application/pdf'});if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Nota '+(n.no||''),text});return}}catch(e){if(e&&e.name==='AbortError')return}}if(window.jspdf&&window.html2canvas){await pdfNota(no);alert('File PDF nota sudah diunduh. WhatsApp akan dibuka, lampirkan file PDF itu di chat.')}window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank')}
 function deletedSet(){try{return new Set(JSON.parse(localStorage.getItem(KEY+'_deleted')||'[]'))}catch(e){return new Set()}}
 function markDeleted(no){const d=deletedSet();d.add(String(no));localStorage.setItem(KEY+'_deleted',JSON.stringify([...d]))}
+function unmarkDeleted(no){const d=deletedSet();if(d.delete(String(no)))localStorage.setItem(KEY+'_deleted',JSON.stringify([...d]))}
 function deleteNota(no){const n=getHistory().find(x=>String(x.no)===String(no));const bar=document.getElementById('delBar');bar.innerHTML='<div style="background:#fdecec;border:1px solid #f5c2c2;border-radius:9px;padding:10px 12px;margin-top:12px;font-size:13px"><b>Hapus riwayat nota ini?</b><br>'+esc(no)+' — '+esc(n?n.customer:'')+' · '+rupiah(n?n.total:0)+'<div style="margin-top:8px;display:flex;gap:8px"><button class="btn btn-red" onclick="confirmDeleteNota(\''+no+'\')">Ya, Hapus</button><button class="btn btn-light" onclick="document.getElementById(\'delBar\').innerHTML=\'\'">Batal</button></div></div>';bar.scrollIntoView({behavior:'smooth',block:'center'})}
 async function confirmDeleteNota(no){markDeleted(no);localStorage.setItem(KEY,JSON.stringify(getHistory().filter(x=>String(x.no)!==String(no))));document.getElementById('delBar').innerHTML='';renderHistory();try{await cloudDelete(no)}catch(e){console.warn('Supabase delete:',e)}}
 function clearHistory(){const bar=document.getElementById('delBar');bar.innerHTML='<div style="background:#fdecec;border:1px solid #f5c2c2;border-radius:9px;padding:10px 12px;margin-top:12px;font-size:13px"><b>Hapus SEMUA riwayat nota?</b><div style="margin-top:8px;display:flex;gap:8px"><button class="btn btn-red" onclick="confirmClearHistory()">Ya, Hapus Semua</button><button class="btn btn-light" onclick="document.getElementById(\'delBar\').innerHTML=\'\'">Batal</button></div></div>';bar.scrollIntoView({behavior:'smooth',block:'center'})}
@@ -385,7 +388,7 @@ if('serviceWorker' in navigator){
     window.location.reload();
   });
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js?v=6',{updateViaCache:'none'})
+    navigator.serviceWorker.register('./sw.js?v=7',{updateViaCache:'none'})
       .then(reg=>reg.update())
       .catch(err=>console.warn('PWA service worker:',err));
   });
