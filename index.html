@@ -380,18 +380,7 @@ async function installPWA(){
   const b=document.getElementById('installBtn');
   if(b)b.style.display='none';
 }
-if('serviceWorker' in navigator){
-  let reloadedForPWA=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(reloadedForPWA)return;
-    reloadedForPWA=true;
-    window.location.reload();
-  });
-  window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js?v=7',{updateViaCache:'none'})
-      .then(reg=>reg.update())
-      .catch(err=>console.warn('PWA service worker:',err));
-  });
-}
+if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{})}
+if(window.caches){caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{})}
 </script>
 </body></html>
