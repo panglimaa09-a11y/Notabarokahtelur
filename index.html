@@ -246,7 +246,7 @@ async function testSupabase(){
   return false;
  }
 }
-function notePayload(){const no=String(noNota.value||'').trim(),date=tanggal.value,customer=String(pelanggan.value||'').trim(),phone=String(document.getElementById('noWa').value||'').trim(),grandTotal=total(),grandPaid=paid();return {no,date,customer,phone,items:JSON.parse(JSON.stringify(items)),payments:JSON.parse(JSON.stringify(payments.filter(p=>p.amount||p.description))),installments:[],total:grandTotal,paid:grandPaid,due:Math.max(0,grandTotal-grandPaid)}}
+function notePayload(){const no=String(noNota.value||'').trim(),date=tanggal.value,customer=String(pelanggan.value||'').trim(),phone=String(document.getElementById('noWa').value||'').trim(),grandTotal=total(),grandPaid=paid();return {no,date,customer,phone,_ts:Date.now(),items:JSON.parse(JSON.stringify(items)),payments:JSON.parse(JSON.stringify(payments.filter(p=>p.amount||p.description))),installments:[],total:grandTotal,paid:grandPaid,due:Math.max(0,grandTotal-grandPaid)}}
 async function cloudList(){return await sbFetch('barokah_notes?select=note_no,data,updated_at&order=updated_at.desc')}
 async function cloudUpsert(n){await sbFetch('barokah_notes?on_conflict=note_no',{method:'POST',headers:{'Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({note_no:n.no,data:n,updated_at:new Date().toISOString()})})}
 async function cloudDelete(no){await sbFetch('barokah_notes?note_no=eq.'+encodeURIComponent(no),{method:'DELETE',headers:{'Prefer':'return=minimal'}})}
@@ -256,8 +256,11 @@ async function syncFromCloud(){
  try{
   const remote=await cloudList();
   const local=getHistory();
-  if(remote.length===0 && local.length){for(const n of local)await cloudUpsert(n);}
-  const del=deletedSet();for(const no of del){try{await cloudDelete(no)}catch(e){}}const fresh=(remote.length?remote.map(x=>x.data).filter(Boolean):local).filter(n=>!del.has(String(n.no)));
+  const del=deletedSet();for(const no of del){try{await cloudDelete(no)}catch(e){}}
+  const map=new Map();
+  for(const row of remote){const n=row.data;if(!n||del.has(String(n.no)))continue;n._ts=n._ts||Date.parse(row.updated_at)||0;map.set(String(n.no),n)}
+  for(const n of local){if(del.has(String(n.no)))continue;const r=map.get(String(n.no));if(!r||(n._ts||0)>(r._ts||0)){map.set(String(n.no),n);try{await cloudUpsert(n)}catch(e){console.warn('Upload nota lokal:',e)}}}
+  const fresh=[...map.values()];
   localStorage.setItem(KEY,JSON.stringify(fresh));
   cloudReady=true;renderHistory();const cs=document.getElementById('cloudStatus');if(cs){cs.textContent='☁️ Terhubung';cs.style.color='#1f9d55'}
  }catch(e){console.warn('Supabase sync:',e);cloudReady=false;const cs=document.getElementById('cloudStatus');if(cs){cs.textContent='⚠️ Offline / Supabase belum siap';cs.style.color='#e53935'}}
@@ -382,7 +385,7 @@ if('serviceWorker' in navigator){
     window.location.reload();
   });
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js?v=5',{updateViaCache:'none'})
+    navigator.serviceWorker.register('./sw.js?v=6',{updateViaCache:'none'})
       .then(reg=>reg.update())
       .catch(err=>console.warn('PWA service worker:',err));
   });
